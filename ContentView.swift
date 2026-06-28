@@ -150,7 +150,7 @@ private func buildArgs(src: URL, streams: [Stream]) -> (args: [String], outName:
     let outName = ext == "mp4" ? "\(stem)_transcode.mp4" : "\(stem).mp4"
     let outPath = src.deletingLastPathComponent().appendingPathComponent(outName).path
 
-    var args = ["-hwaccel", "videotoolbox", "-i", src.path]
+    var args = ["-hwaccel", "videotoolbox", "-i", src.path, "-map", "0:v:0", "-map", "0:a:0"]
     args += isH264
         ? ["-c:v", "copy"]
         : ["-c:v", "h264_videotoolbox", "-b:v", "6000k", "-tag:v", "avc1"]
