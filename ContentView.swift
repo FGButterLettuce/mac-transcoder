@@ -153,7 +153,7 @@ private func buildArgs(src: URL, streams: [Stream]) -> (args: [String], outName:
     var args = ["-hwaccel", "videotoolbox", "-i", src.path, "-map", "0:v:0", "-map", "0:a:0"]
     args += isH264
         ? ["-c:v", "copy"]
-        : ["-c:v", "h264_videotoolbox", "-b:v", "6000k", "-tag:v", "avc1"]
+        : ["-c:v", "h264_videotoolbox", "-b:v", "6000k", "-tag:v", "avc1", "-g", "48"]
     args += ["-c:a", "aac", "-b:a", "192k"]
     if channels > 2 { args += ["-ac", "2", "-af", "aresample=matrix_encoding=dplii"] }
     args += ["-movflags", "+faststart", outPath]
