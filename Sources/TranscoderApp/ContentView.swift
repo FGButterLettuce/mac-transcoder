@@ -9,7 +9,7 @@ struct ContentView: View {
     @State private var phase: Phase = .idle
     @State private var targeted = false
 
-    enum Phase { case idle, working(String), done(String), failed(String) }
+    enum Phase { case idle, working(info: String, progress: Double?), done(String), failed(String) }
 
     var body: some View {
         ZStack {
@@ -48,8 +48,18 @@ struct ContentView: View {
                 .font(.headline)
                 .foregroundStyle(.secondary)
 
-        case .working(let info):
-            ProgressView().scaleEffect(1.4)
+        case .working(let info, let progress):
+            if let progress {
+                ProgressView(value: progress, total: 1.0)
+                    .progressViewStyle(.linear)
+                    .frame(width: 200)
+                Text("\(Int((progress * 100).rounded()))%")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            } else {
+                ProgressView().scaleEffect(1.4)
+            }
             Text(info)
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
@@ -101,17 +111,22 @@ struct ContentView: View {
         _ = src.startAccessingSecurityScopedResource()
         defer { src.stopAccessingSecurityScopedResource() }
 
-        phase = .working("Detecting…")
+        phase = .working(info: "Detecting…", progress: nil)
         do {
-            let streams  = try await ffprobe(src, ffprobePath: ffprobePath)
-            let audio    = streams.first { $0.codec_type == "audio" }
+            let probe    = try await ffprobe(src, ffprobePath: ffprobePath)
+            let audio    = probe.streams.first { $0.codec_type == "audio" }
             let channels = audio?.channels ?? 2
             let audioTag = channels > 2 ? "\(channels)ch → DPLII stereo" : "stereo"
 
-            let (args, outName) = buildArgs(src: src, streams: streams)
-            phase = .working("\(src.lastPathComponent)\n\(audioTag)")
+            let (args, outName) = buildArgs(src: src, streams: probe.streams)
+            let info = "\(src.lastPathComponent)\n\(audioTag)"
+            phase = .working(info: info, progress: probe.duration == nil ? nil : 0)
 
-            try await ffmpeg(args: args, ffmpegPath: ffmpegPath)
+            try await ffmpeg(args: args, ffmpegPath: ffmpegPath, durationSeconds: probe.duration) { fraction in
+                Task { @MainActor in
+                    phase = .working(info: info, progress: fraction)
+                }
+            }
             phase = .done(outName)
         } catch {
             phase = .failed(error.localizedDescription)
@@ -127,12 +142,19 @@ private struct Stream: Decodable {
     let channels: Int?
 }
 
-private func ffprobe(_ url: URL, ffprobePath: String) async throws -> [Stream] {
+private struct ProbeResult {
+    let streams: [Stream]
+    let duration: Double?
+}
+
+private func ffprobe(_ url: URL, ffprobePath: String) async throws -> ProbeResult {
     let json = try await capture(ffprobePath, [
-        "-v", "quiet", "-print_format", "json", "-show_streams", url.path
+        "-v", "quiet", "-print_format", "json", "-show_streams", "-show_format", url.path
     ])
-    struct W: Decodable { let streams: [Stream] }
-    return try JSONDecoder().decode(W.self, from: Data(json.utf8)).streams
+    struct Format: Decodable { let duration: String? }
+    struct W: Decodable { let streams: [Stream]; let format: Format? }
+    let decoded = try JSONDecoder().decode(W.self, from: Data(json.utf8))
+    return ProbeResult(streams: decoded.streams, duration: decoded.format?.duration.flatMap(Double.init))
 }
 
 private func buildArgs(src: URL, streams: [Stream]) -> (args: [String], outName: String) {
@@ -156,14 +178,64 @@ private func buildArgs(src: URL, streams: [Stream]) -> (args: [String], outName:
     return (args, outName)
 }
 
-private func ffmpeg(args: [String], ffmpegPath: String) async throws {
+/// Accumulates chunks from a pipe's readabilityHandler and hands back
+/// complete newline-terminated lines. A reference type (rather than a
+/// captured `var`) so the handler closure -- invoked repeatedly on a
+/// background queue -- has a single, unambiguous owner for the mutable
+/// buffer state.
+private final class LineBuffer {
+    private var buffer = ""
+
+    func appendAndDrainLines(_ chunk: String) -> [String] {
+        buffer += chunk
+        var lines: [String] = []
+        while let newline = buffer.firstIndex(of: "\n") {
+            lines.append(String(buffer[buffer.startIndex..<newline]))
+            buffer.removeSubrange(buffer.startIndex...newline)
+        }
+        return lines
+    }
+}
+
+private func ffmpeg(
+    args: [String],
+    ffmpegPath: String,
+    durationSeconds: Double?,
+    onProgress: @escaping (Double) -> Void
+) async throws {
     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
         let p = Process()
         p.executableURL = URL(fileURLWithPath: ffmpegPath)
-        p.arguments = args
-        p.standardOutput = FileHandle.nullDevice
+        // -progress pipe:1 emits machine-readable key=value progress lines to
+        // stdout; -nostats suppresses ffmpeg's normal human-readable stats
+        // line so stdout carries only the progress records.
+        p.arguments = args + ["-progress", "pipe:1", "-nostats"]
         p.standardError  = FileHandle.nullDevice
+
+        let progressPipe = Pipe()
+        p.standardOutput = progressPipe
+        let lineBuffer = LineBuffer()
+        progressPipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let chunk = String(data: data, encoding: .utf8) else { return }
+            for line in lineBuffer.appendAndDrainLines(chunk) {
+                let parts = line.split(separator: "=", maxSplits: 1)
+                guard parts.count == 2 else { continue }
+                switch parts[0] {
+                case "out_time_us":
+                    if let outUs = Double(parts[1]), let total = durationSeconds, total > 0 {
+                        onProgress(min(1.0, max(0.0, outUs / (total * 1_000_000))))
+                    }
+                case "progress" where parts[1] == "end":
+                    onProgress(1.0)
+                default:
+                    break
+                }
+            }
+        }
+
         p.terminationHandler = { proc in
+            progressPipe.fileHandleForReading.readabilityHandler = nil
             if proc.terminationStatus == 0 {
                 cont.resume()
             } else {
