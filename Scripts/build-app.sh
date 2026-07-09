@@ -20,6 +20,7 @@ cp Packaging/Info.plist "$APP_BUNDLE/Contents/Info.plist"
 cp Resources/ffmpeg "$APP_BUNDLE/Contents/Resources/ffmpeg"
 cp Resources/ffprobe "$APP_BUNDLE/Contents/Resources/ffprobe"
 cp Resources/THIRD-PARTY-LICENSES.txt "$APP_BUNDLE/Contents/Resources/THIRD-PARTY-LICENSES.txt"
+cp Resources/AppIcon.icns "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 chmod +x "$APP_BUNDLE/Contents/Resources/ffmpeg" "$APP_BUNDLE/Contents/Resources/ffprobe"
 
 echo "Built (unsigned): $APP_BUNDLE"

@@ -6,6 +6,8 @@
     <string>TranscoderApp</string>
     <key>CFBundleIdentifier</key>
     <string>com.fgbutterlettuce.mac-transcoder</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleName</key>
     <string>Transcoder</string>
     <key>CFBundleDisplayName</key>
