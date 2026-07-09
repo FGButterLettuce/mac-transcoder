@@ -27,9 +27,12 @@ warnings.
 - Mac App Store distribution (App Sandbox, App Store review, etc.) — this is
   direct/Developer ID distribution only.
 - Auto-update mechanism (Sparkle or similar) — out of scope for this pass.
-- GPL-licensed encoders (libx264/libx265/libfdk_aac) — the app only uses
-  VideoToolbox (hardware) and native AAC, so an LGPL-only ffmpeg build is
-  sufficient and avoids GPL redistribution obligations entirely.
+- Building ffmpeg from source. Investigated during implementation: neither
+  evermeet.cx (x86_64-only, no arm64 build exists) nor osxexperts.net (arm64,
+  but `--enable-gpl` with libx264/libx265 statically linked) offers a
+  prebuilt LGPL-only arm64 static binary. Building a custom minimal LGPL-only
+  ffmpeg from source was considered but rejected as disproportionate effort
+  for a personal tool — see §1 for the actual licensing outcome.
 
 ## Design
 
@@ -40,11 +43,35 @@ The Homebrew `ffmpeg`/`ffprobe` on this machine are dynamically linked against
 `/opt/homebrew/Cellar`). Copying them directly into the app bundle would fail
 on a recipient's Mac with `dyld: Library not loaded` errors.
 
-Instead: download static, self-contained arm64 builds from evermeet.cx
-(LGPL-only build — no GPL encoders, matching what this app actually uses).
-Commit them into the repo under `Resources/ffmpeg` and `Resources/ffprobe`,
-pinned to a specific evermeet.cx build/version so releases are reproducible.
-Do not fetch fresh binaries on every release build.
+Instead: use static, self-contained arm64 builds from osxexperts.net
+(`ffmpeg81arm.zip`, `ffprobe81arm.zip`, ffmpeg 8.1). Verified during design:
+`otool -L` shows dependencies limited to system frameworks and `/usr/lib`
+dylibs only (VideoToolbox, AudioToolbox, libz, libbz2, libexpat, libc++,
+libobjc — all present on every Mac) — genuinely portable, no third-party
+dependency. Verified functionally: ran the app's exact ffmpeg invocation
+(`-hwaccel videotoolbox -c:v h264_videotoolbox -tag:v avc1 -g 48 -c:a aac`)
+against a synthetic test source — hardware encode works correctly in this
+exact binary.
+
+**Licensing note:** evermeet.cx (the originally-planned source) turned out to
+be x86_64-only — no arm64 build exists there, so it's not usable for an
+Apple-Silicon-only app. osxexperts.net's arm64 build, like evermeet.cx's, is
+compiled `--enable-gpl` with libx264/libx265 statically linked, even though
+this app never invokes those encoders (VideoToolbox and native AAC only). No
+prebuilt LGPL-only arm64 static ffmpeg binary was found. Redistributing this
+GPL-linked binary carries GPL obligations (source availability) — low
+real-world stakes for a tool handed to a few friends, but not "no
+obligations" as originally assumed. Mitigation: bundle a
+`Resources/THIRD-PARTY-LICENSES.txt` in the DMG noting ffmpeg's GPL license,
+version, and a link to the FFmpeg source (https://ffmpeg.org) — a reasonable
+good-faith gesture for personal-scale distribution, without the cost of
+building a custom minimal ffmpeg from source.
+
+Commit the two binaries into the repo under `Resources/ffmpeg` and
+`Resources/ffprobe`, pinned to this specific osxexperts.net build (ffmpeg
+8.1) so releases are reproducible. Do not fetch fresh binaries on every
+release build. Each binary is ~51MB — under GitHub's 100MB hard limit but
+over its 50MB warning threshold; a push warning is expected and fine.
 
 ### 2. App bundle structure
 
