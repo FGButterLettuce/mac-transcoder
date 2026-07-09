@@ -1,0 +1,13 @@
+This application bundles ffmpeg and ffprobe (version 8.1, arm64), built by
+https://osxexperts.net with --enable-gpl (includes libx264, libx265, and
+other GPL-licensed components), even though Transcoder itself only invokes
+VideoToolbox (hardware H.264) and the native AAC encoder.
+
+FFmpeg is licensed under the GNU General Public License version 2 or later:
+https://www.gnu.org/licenses/gpl-2.0.html
+
+FFmpeg source code: https://ffmpeg.org
+  git clone git://git.ffmpeg.org/ffmpeg.git
+
+Transcoder itself is not GPL-licensed; only the bundled ffmpeg/ffprobe
+binaries are.
