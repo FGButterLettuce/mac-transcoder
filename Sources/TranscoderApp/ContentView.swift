@@ -5,25 +5,33 @@ import TranscoderCore
 private let ffmpegPath: String?  = FFmpegLocator.locate(binaryName: "ffmpeg", bundleResourcePath: Bundle.main.resourcePath)
 private let ffprobePath: String? = FFmpegLocator.locate(binaryName: "ffprobe", bundleResourcePath: Bundle.main.resourcePath)
 
+// PookieFlix palette -- matches the watchtogether/PookieFlix wordmark
+// (Logo.tsx: "Pookie" #FF7FAB, "Flix" #FFF5EF). Flixify is PookieFlix's
+// companion transcoder, so it wears the same colors.
+extension Color {
+    static let pookiePink = Color(red: 1.0, green: 0.498, blue: 0.671)
+    static let pookieRose = Color(red: 0.71, green: 0.30, blue: 0.44)
+    static let flixCream  = Color(red: 1.0, green: 0.961, blue: 0.937)
+}
+
 struct ContentView: View {
     @State private var phase: Phase = .idle
     @State private var targeted = false
 
-    enum Phase { case idle, working(info: String, progress: Double?), done(String), failed(String) }
+    enum Phase { case idle, working(info: String, progress: Double?, startedAt: Date), done(String), failed(String) }
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(targeted
-                    ? Color.accentColor.opacity(0.12)
-                    : Color(NSColor.controlBackgroundColor))
+            RoundedRectangle(cornerRadius: 20)
+                .fill(targeted ? Color.pookiePink.opacity(0.14) : Color.flixCream)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: 20)
                         .strokeBorder(
-                            targeted ? Color.accentColor : Color.secondary.opacity(0.3),
-                            style: StrokeStyle(lineWidth: 2, dash: [8])
+                            targeted ? Color.pookiePink : Color.pookiePink.opacity(0.4),
+                            style: StrokeStyle(lineWidth: targeted ? 3 : 2, dash: [8])
                         )
                 )
+                .shadow(color: Color.pookiePink.opacity(targeted ? 0.28 : 0.14), radius: targeted ? 18 : 10, y: 5)
 
             VStack(spacing: 14) {
                 phaseContent
@@ -41,41 +49,55 @@ struct ContentView: View {
     private var phaseContent: some View {
         switch phase {
         case .idle:
-            Image(systemName: "film.stack")
+            Image(systemName: "heart.circle.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(.secondary)
-            Text("Drop video here")
+                .foregroundStyle(Color.pookiePink)
+            Text("Drop a video to Flixify")
                 .font(.headline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.pookieRose)
 
-        case .working(let info, let progress):
+        case .working(let info, let progress, let startedAt):
             if let progress {
                 ProgressView(value: progress, total: 1.0)
                     .progressViewStyle(.linear)
+                    .tint(Color.pookiePink)
                     .frame(width: 200)
-                Text("\(Int((progress * 100).rounded()))%")
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text("\(Int((progress * 100).rounded()))%")
+                    Text("·")
+                    TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                        Text(formatElapsed(context.date.timeIntervalSince(startedAt)))
+                    }
+                }
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.pookieRose)
             } else {
-                ProgressView().scaleEffect(1.4)
+                ProgressView().scaleEffect(1.4).tint(Color.pookiePink)
+                TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                    Text(formatElapsed(context.date.timeIntervalSince(startedAt)))
+                }
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.pookieRose)
             }
             Text(info)
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.pookieRose)
 
         case .done(let name):
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.pookiePink)
             Text(name)
                 .font(.subheadline)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .foregroundStyle(Color.pookieRose)
             Text("tap to reset")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.pookieRose.opacity(0.6))
 
         case .failed(let msg):
             Image(systemName: "xmark.circle.fill")
@@ -87,7 +109,7 @@ struct ContentView: View {
                 .foregroundStyle(.red)
             Text("tap to reset")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.pookieRose.opacity(0.6))
         }
     }
 
@@ -111,7 +133,8 @@ struct ContentView: View {
         _ = src.startAccessingSecurityScopedResource()
         defer { src.stopAccessingSecurityScopedResource() }
 
-        phase = .working(info: "Detecting…", progress: nil)
+        let startedAt = Date()
+        phase = .working(info: "Detecting…", progress: nil, startedAt: startedAt)
         do {
             let probe    = try await ffprobe(src, ffprobePath: ffprobePath)
             let audio    = probe.streams.first { $0.codec_type == "audio" }
@@ -120,11 +143,11 @@ struct ContentView: View {
 
             let (args, outName) = buildArgs(src: src, streams: probe.streams)
             let info = "\(src.lastPathComponent)\n\(audioTag)"
-            phase = .working(info: info, progress: probe.duration == nil ? nil : 0)
+            phase = .working(info: info, progress: probe.duration == nil ? nil : 0, startedAt: startedAt)
 
             try await ffmpeg(args: args, ffmpegPath: ffmpegPath, durationSeconds: probe.duration) { fraction in
                 Task { @MainActor in
-                    phase = .working(info: info, progress: fraction)
+                    phase = .working(info: info, progress: fraction, startedAt: startedAt)
                 }
             }
             phase = .done(outName)
@@ -132,6 +155,13 @@ struct ContentView: View {
             phase = .failed(error.localizedDescription)
         }
     }
+}
+
+private func formatElapsed(_ interval: TimeInterval) -> String {
+    let total = max(0, Int(interval.rounded()))
+    let minutes = total / 60
+    let seconds = total % 60
+    return String(format: "%d:%02d", minutes, seconds)
 }
 
 // MARK: - ffprobe / ffmpeg

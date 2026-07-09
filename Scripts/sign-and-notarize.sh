@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 : "${DEVELOPER_ID_IDENTITY:?Set DEVELOPER_ID_IDENTITY to your 'Developer ID Application: Name (TEAMID)' identity -- see Packaging/ONE-TIME-SETUP.md}"
 : "${NOTARY_PROFILE:?Set NOTARY_PROFILE to the keychain profile created via 'xcrun notarytool store-credentials' -- see Packaging/ONE-TIME-SETUP.md}"
 
-APP_NAME="Transcoder"
+APP_NAME="Flixify"
 STAGE_DIR=".build/app-stage"
 APP_BUNDLE="$STAGE_DIR/$APP_NAME.app"
 DMG_PATH=".build/$APP_NAME.dmg"

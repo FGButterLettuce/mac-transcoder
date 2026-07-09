@@ -9,9 +9,9 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleName</key>
-    <string>Transcoder</string>
+    <string>Flixify</string>
     <key>CFBundleDisplayName</key>
-    <string>Transcoder</string>
+    <string>Flixify</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

@@ -1,11 +1,11 @@
 #!/bin/bash
-# Scripts/build-app.sh — assembles an unsigned Transcoder.app from the
+# Scripts/build-app.sh — assembles an unsigned Flixify.app from the
 # swift build product + vendored ffmpeg/ffprobe. Run Scripts/sign-and-notarize.sh
 # afterward to sign, notarize, and package it as a DMG.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="Transcoder"
+APP_NAME="Flixify"
 STAGE_DIR=".build/app-stage"
 APP_BUNDLE="$STAGE_DIR/$APP_NAME.app"
 

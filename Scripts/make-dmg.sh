@@ -1,12 +1,12 @@
 #!/bin/bash
-# Scripts/make-dmg.sh — packages Transcoder.app into a polished drag-to-
+# Scripts/make-dmg.sh — packages Flixify.app into a polished drag-to-
 # Applications DMG (big icons, custom background) via create-dmg. Run after
 # Scripts/build-app.sh (or after signing, to repackage the stapled app —
 # see sign-and-notarize.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_NAME="Transcoder"
+APP_NAME="Flixify"
 STAGE_DIR=".build/app-stage"
 APP_BUNDLE="$STAGE_DIR/$APP_NAME.app"
 DMG_PATH=".build/$APP_NAME.dmg"
