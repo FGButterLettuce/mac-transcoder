@@ -1,12 +1,12 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// ponytail: try both Homebrew paths; add PATH search if someone uses nix/macports
 private let ffmpegPath  = pickBin("ffmpeg")
 private let ffprobePath = pickBin("ffprobe")
 private func pickBin(_ name: String) -> String {
-    ["/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)"]
-        .first { FileManager.default.fileExists(atPath: $0) } ?? "/usr/local/bin/\(name)"
+    let bundled = Bundle.main.bundlePath + "/Contents/MacOS/" + name
+    return [bundled, "/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)"]
+        .first { FileManager.default.fileExists(atPath: $0) } ?? bundled
 }
 
 struct ContentView: View {
@@ -97,11 +97,6 @@ struct ContentView: View {
 
     @MainActor
     func transcode(_ src: URL) async {
-        guard FileManager.default.fileExists(atPath: ffmpegPath) else {
-            phase = .failed("ffmpeg not found\nInstall: brew install ffmpeg")
-            return
-        }
-
         _ = src.startAccessingSecurityScopedResource()
         defer { src.stopAccessingSecurityScopedResource() }
 
