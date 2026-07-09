@@ -1,13 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import TranscoderCore
 
-private let ffmpegPath  = pickBin("ffmpeg")
-private let ffprobePath = pickBin("ffprobe")
-private func pickBin(_ name: String) -> String {
-    let bundled = Bundle.main.bundlePath + "/Contents/MacOS/" + name
-    return [bundled, "/opt/homebrew/bin/\(name)", "/usr/local/bin/\(name)"]
-        .first { FileManager.default.fileExists(atPath: $0) } ?? bundled
-}
+private let ffmpegPath: String?  = FFmpegLocator.locate(binaryName: "ffmpeg", bundleResourcePath: Bundle.main.resourcePath)
+private let ffprobePath: String? = FFmpegLocator.locate(binaryName: "ffprobe", bundleResourcePath: Bundle.main.resourcePath)
 
 struct ContentView: View {
     @State private var phase: Phase = .idle
@@ -97,12 +93,17 @@ struct ContentView: View {
 
     @MainActor
     func transcode(_ src: URL) async {
+        guard let ffmpegPath, let ffprobePath else {
+            phase = .failed("ffmpeg not found\nThis build is missing its bundled ffmpeg — try reinstalling the app.")
+            return
+        }
+
         _ = src.startAccessingSecurityScopedResource()
         defer { src.stopAccessingSecurityScopedResource() }
 
         phase = .working("Detecting…")
         do {
-            let streams  = try await ffprobe(src)
+            let streams  = try await ffprobe(src, ffprobePath: ffprobePath)
             let audio    = streams.first { $0.codec_type == "audio" }
             let channels = audio?.channels ?? 2
             let audioTag = channels > 2 ? "\(channels)ch → DPLII stereo" : "stereo"
@@ -110,7 +111,7 @@ struct ContentView: View {
             let (args, outName) = buildArgs(src: src, streams: streams)
             phase = .working("\(src.lastPathComponent)\n\(audioTag)")
 
-            try await ffmpeg(args: args)
+            try await ffmpeg(args: args, ffmpegPath: ffmpegPath)
             phase = .done(outName)
         } catch {
             phase = .failed(error.localizedDescription)
@@ -126,7 +127,7 @@ private struct Stream: Decodable {
     let channels: Int?
 }
 
-private func ffprobe(_ url: URL) async throws -> [Stream] {
+private func ffprobe(_ url: URL, ffprobePath: String) async throws -> [Stream] {
     let json = try await capture(ffprobePath, [
         "-v", "quiet", "-print_format", "json", "-show_streams", url.path
     ])
@@ -155,7 +156,7 @@ private func buildArgs(src: URL, streams: [Stream]) -> (args: [String], outName:
     return (args, outName)
 }
 
-private func ffmpeg(args: [String]) async throws {
+private func ffmpeg(args: [String], ffmpegPath: String) async throws {
     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
         let p = Process()
         p.executableURL = URL(fileURLWithPath: ffmpegPath)
