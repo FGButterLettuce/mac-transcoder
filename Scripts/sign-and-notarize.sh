@@ -48,6 +48,6 @@ xcrun stapler staple "$DMG_PATH"
 
 echo "Verifying Gatekeeper acceptance..."
 spctl -a -vv "$APP_BUNDLE"
-spctl -a -vv --type open "$DMG_PATH"
+spctl -a -t open --context context:primary-signature -v "$DMG_PATH"
 
 echo "Done: $DMG_PATH is signed, notarized, and stapled."
