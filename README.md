@@ -1,7 +1,7 @@
 # Flixify
 
 A tiny drag-and-drop macOS app that transcodes video into a format any device
-can stream — hardware-accelerated H.264 via VideoToolbox, multichannel audio
+can stream: hardware-accelerated H.264 via VideoToolbox, multichannel audio
 downmixed to stereo, faststart MP4 output. Built as a companion to
 [PookieFlix](https://github.com/FGButterLettuce/pookieflix), for
 prepping videos before upload, but useful on its own for anyone who just
@@ -12,9 +12,9 @@ Drop a file, watch the progress bar, get an MP4 next to the original.
 ## Install
 
 Download the latest signed, notarized DMG from
-[Releases](https://github.com/FGButterLettuce/mac-transcoder/releases/latest),
+[Releases](https://github.com/FGButterLettuce/flixify/releases/latest),
 open it, and drag Flixify into Applications. No Gatekeeper warnings, no
-`xattr` workarounds — it's properly notarized by Apple.
+`xattr` workarounds, since it's properly notarized by Apple.
 
 Requires Apple Silicon (arm64). ffmpeg and ffprobe are bundled inside the
 app; nothing else to install.
@@ -32,7 +32,7 @@ swift build -c release --arch arm64
 ```
 
 Packaging into a signed, notarized DMG requires a Developer ID Application
-certificate and notarytool credentials — see
+certificate and notarytool credentials. See
 [`Packaging/ONE-TIME-SETUP.md`](Packaging/ONE-TIME-SETUP.md), then:
 
 ```bash
@@ -46,5 +46,5 @@ export NOTARY_PROFILE="notary-profile"
 ## License
 
 The app itself has no license file yet (ask if you want to reuse it). The
-bundled `ffmpeg`/`ffprobe` binaries are GPL-licensed — see
+bundled `ffmpeg`/`ffprobe` binaries are GPL-licensed. See
 [`Resources/THIRD-PARTY-LICENSES.txt`](Resources/THIRD-PARTY-LICENSES.txt).
