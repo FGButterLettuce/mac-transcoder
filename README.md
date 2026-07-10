@@ -3,7 +3,7 @@
 A tiny drag-and-drop macOS app that transcodes video into a format any device
 can stream — hardware-accelerated H.264 via VideoToolbox, multichannel audio
 downmixed to stereo, faststart MP4 output. Built as a companion to
-[WatchTogether](https://github.com/FGButterLettuce/watchtogether), for
+[PookieFlix](https://github.com/FGButterLettuce/pookieflix), for
 prepping videos before upload, but useful on its own for anyone who just
 wants "make this video work everywhere" without opening a terminal.
 
